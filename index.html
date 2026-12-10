@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Naya Saha Iniman 3D - Snakes and Ladders Online</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d2b24;font-family:system-ui,'Noto Sans Sinhala',sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,25,20,.55);z-index:5;overflow:auto}
+.card{width:min(380px,100%);background:#12362dee;border:2px solid #f5c542;border-radius:20px;padding:18px;text-align:center;margin:auto;box-shadow:0 20px 60px #0008}
+h1{font-size:28px;color:#f5c542;line-height:1.2}
+.sub{opacity:.8;font-size:13px;margin:4px 0 12px}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid #ffffff44;background:#0006;color:#fff;font-size:16px;text-align:center;margin-bottom:8px}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer;background:#f5c542;color:#2a1b00}
+button.alt{background:#ffffff1f;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.card button{width:100%;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center}
+.row input{margin:8px 0 0;text-transform:uppercase}
+.row button{width:auto!important;white-space:nowrap}
+.code{font-size:40px;font-weight:800;letter-spacing:8px;color:#f5c542;margin:6px 0}
+.plist div{display:flex;align-items:center;gap:8px;background:#0005;border-radius:10px;padding:8px 10px;margin-top:6px;text-align:left}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.msg{min-height:18px;font-size:13px;color:#ffb4a8;margin-top:8px}
+.credit{margin-top:12px;font-size:12px;opacity:.65}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3}
+#players{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:5px}
+.chip{display:flex;align-items:center;gap:7px;background:#0009;border:2px solid transparent;border-radius:20px;padding:5px 12px 5px 8px;font-size:13px;max-width:210px;white-space:nowrap;overflow:hidden}
+.chip.on{border-color:#f5c542;background:#000d}
+#tools{position:absolute;top:8px;right:8px;display:flex;gap:6px;pointer-events:auto}
+#tools button{padding:8px 11px;background:#0009;color:#fff}
+#bottom{position:absolute;left:0;right:0;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+#status{background:#000b;border-radius:20px;padding:7px 16px;font-size:14px;max-width:92%;text-align:center}
+#roll{pointer-events:auto;font-size:19px;padding:14px 44px;border-radius:40px;box-shadow:0 6px 0 #a87d10}
+#emotes{pointer-events:auto;display:flex;gap:6px}
+#emotes button{background:#0008;padding:6px 10px;font-size:18px}
+#toast{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:32px;font-weight:800;text-shadow:0 3px 12px #000;opacity:0;transition:opacity .25s;padding:0 12px}
+@media (orientation:landscape){#bottom{left:auto;right:14px;max-width:230px}#emotes{flex-wrap:wrap;justify-content:center}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="menu" class="screen"><div class="card">
+  <h1>නයා සහ ඉනිමං 3D</h1>
+  <div class="sub">Snakes &amp; Ladders · Online 2–4 players</div>
+  <input id="name" maxlength="14" placeholder="Your name / ඔබේ නම">
+  <button id="create">🌐 Create online room</button>
+  <div class="row"><input id="joinCode" maxlength="5" placeholder="ROOM CODE"><button id="join" class="alt">Join</button></div>
+  <button id="cpu" class="alt">🤖 Play vs computer</button>
+  <button id="local" class="alt">👥 2 players, one phone</button>
+  <div class="msg" id="menuMsg"></div>
+  <div class="credit">Game By LioNKoLLA</div>
+</div></div>
+
+<div id="lobby" class="screen hide"><div class="card">
+  <div class="sub">Room code</div>
+  <div class="code" id="code">.....</div>
+  <button id="share" class="alt">🔗 Copy invite link</button>
+  <div class="plist" id="plist"></div>
+  <button id="start" disabled>Start game</button>
+  <button id="leave" class="alt">Back</button>
+  <div class="msg" id="lobbyMsg"></div>
+</div></div>
+
+<div id="over" class="screen hide"><div class="card">
+  <h1 id="winner"></h1>
+  <div class="sub">🏆 reached 100 first</div>
+  <button id="again">Play again</button>
+  <button id="home" class="alt">Main menu</button>
+</div></div>
+
+<div id="hud" class="hide">
+  <div id="players"></div>
+  <div id="tools"><button id="view" title="Change view">🎥</button><button id="mute" title="Sound">🔊</button><button id="quit" title="Leave">✖</button></div>
+  <div id="toast"></div>
+  <div id="bottom">
+    <div id="status"></div>
+    <div id="emotes" class="hide"><button>😂</button><button>😭</button><button>😡</button><button>🔥</button><button>👏</button></div>
+    <button id="roll">🎲 ROLL</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const LADDERS={4:14,9:31,20:38,28:84,40:59,51:67,63:81,71:91};
+const SNAKES={17:7,54:34,62:19,64:60,87:24,93:73,95:75,99:78};
+const COLORS=['#ff4d4d','#3da5ff','#ffd23d','#b86bff'];
+const PREFIX='lionkolla-snl-';
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* ---------- scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#7ec8d8');
+scene.fog=new THREE.Fog('#7ec8d8',35,70);
+const camera=new THREE.PerspectiveCamera(45,1,.1,200);
+scene.add(new THREE.HemisphereLight('#fff6e0','#3a5a30',.75));
+const sun=new THREE.DirectionalLight('#fff0d0',.8);
+sun.position.set(6,14,7);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});
+scene.add(sun);
+
+const mat=(c,r=.7)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+function mesh(geo,m,x=0,y=0,z=0,parent=scene,shadow=true){
+  const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;
+}
+function squarePos(n,y=0){
+  if(n<1)return V(-5.7,y-.2,4.5);
+  const r=Math.floor((n-1)/10);let c=(n-1)%10;if(r%2)c=9-c;
+  return V(c-4.5,y,4.5-r);
+}
+
+function boardTexture(){
+  const S=1024,s=S/10,cv=document.createElement('canvas');cv.width=cv.height=S;
+  const g=cv.getContext('2d'),pal=['#f7e3b0','#e9a15b','#9fcf8a','#f4cf6a'];
+  for(let n=1;n<=100;n++){
+    const p=squarePos(n),x=(p.x+4.5)*s,y=(p.z+4.5)*s;
+    g.fillStyle=n===100?'#f5c542':pal[(n+Math.floor((n-1)/10))%4];g.fillRect(x,y,s,s);
+    g.strokeStyle='#6b4a22';g.lineWidth=3;g.strokeRect(x,y,s,s);
+    g.fillStyle='#43280d';g.font='bold 30px system-ui';g.fillText(n,x+8,y+32);
+    if(n===1||n===100){g.font='bold 22px system-ui';g.fillText(n===1?'START':'👑 WIN',x+10,y+s-14);}
+  }
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+
+/* ground, table, board */
+mesh(new THREE.CircleGeometry(45,48),mat('#4f8a46',1),0,-1,0,scene,false).rotation.x=-Math.PI/2;
+mesh(new THREE.BoxGeometry(10.8,.7,10.8),mat('#7a4a22'),0,-.36,0);
+const wood=mat('#7a4a22');
+const boardTop=new THREE.MeshStandardMaterial({map:boardTexture(),roughness:.8});
+mesh(new THREE.BoxGeometry(10,.08,10),[wood,wood,boardTop,wood,wood,wood],0,-.04,0,scene,false);
+for(const [x,z] of [[-5.25,-5.25],[5.25,-5.25],[-5.25,5.25],[5.25,5.25]])
+  mesh(new THREE.SphereGeometry(.22,16,12),mat('#f5c542',.3),x,.1,z);
+
+/* coconut trees */
+function palm(x,z,h){
+  const g=new THREE.Group();g.position.set(x,-1,z);scene.add(g);
+  const bend=new THREE.QuadraticBezierCurve3(V(0,0,0),V(0,h*.6,0),V(-x*.07,h,-z*.07));
+  mesh(new THREE.TubeGeometry(bend,12,.22,8),mat('#8a6a45'),0,0,0,g);
+  const tip=bend.getPoint(1),leaf=mat('#2f8f3a');leaf.side=THREE.DoubleSide;
+  for(let i=0;i<7;i++){
+    const l=new THREE.Group();l.position.copy(tip);l.rotation.y=i*Math.PI*2/7;g.add(l);
+    const f=mesh(new THREE.SphereGeometry(1,10,6),leaf,1.1,-.15,0,l);
+    f.scale.set(1.3,.06,.32);f.rotation.z=-.3;
+  }
+  for(let i=0;i<3;i++)mesh(new THREE.SphereGeometry(.2,10,8),mat('#f08c1a'),tip.x+Math.cos(i*2.1)*.22,tip.y-.28,tip.z+Math.sin(i*2.1)*.22,g);
+}
+[[-9,-8,5],[9,-9,6],[-11,2,4.5],[11,1,5],[0,-12,6.5],[-8,10,4],[9,9,4.5]].forEach(a=>palm(...a));
+
+/* ladders */
+function beam(a,b,r,m){
+  const d=b.clone().sub(a);
+  const o=mesh(new THREE.CylinderGeometry(r,r,d.length(),8),m);
+  o.position.copy(a).addScaledVector(d,.5);
+  o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
+}
+const paths={};
+for(const [from,to] of Object.entries(LADDERS)){
+  const a=squarePos(+from,.12),b=squarePos(to,.12);
+  const mid=a.clone().lerp(b,.5);mid.y=.75;
+  const curve=new THREE.QuadraticBezierCurve3(a,mid,b);
+  paths[from]=curve;
+  const side=b.clone().sub(a).setY(0).normalize().cross(V(0,1,0)).multiplyScalar(.23);
+  const m=mat('#c98a3d'),steps=Math.max(4,Math.round(a.distanceTo(b)*2.4));
+  let prev=null;
+  for(let i=0;i<=steps;i++){
+    const p=curve.getPoint(i/steps),L=p.clone().add(side),R=p.clone().sub(side);
+    if(prev){beam(prev[0],L,.055,m);beam(prev[1],R,.055,m);}
+    beam(L,R,.035,m);prev=[L,R];
+  }
+}
+
+/* snakes */
+function skin(base,band){
+  const cv=document.createElement('canvas');cv.width=256;cv.height=64;
+  const g=cv.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,64);
+  g.fillStyle=band;
+  for(let x=0;x<256;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x+14,32);g.lineTo(x,64);g.lineTo(x+10,64);g.lineTo(x+24,32);g.lineTo(x+10,0);g.fill();}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=THREE.RepeatWrapping;return t;
+}
+const SKINS=[['#2e7d32','#fdd835'],['#6d4c41','#ffcc80'],['#c62828','#212121'],['#37474f','#b0bec5']];
+const tongues=[];
+Object.entries(SNAKES).forEach(([from,to],i)=>{
+  const a=squarePos(+from,.42),b=squarePos(to,.1);
+  const side=b.clone().sub(a).setY(0).normalize().cross(V(0,1,0));
+  const len=a.distanceTo(b),waves=Math.max(2,Math.round(len/1.4)),pts=[];
+  for(let k=0;k<=24;k++){
+    const t=k/24,p=a.clone().lerp(b,t);
+    p.addScaledVector(side,Math.sin(t*Math.PI*waves)*.36*Math.sin(t*Math.PI));
+    p.y=.42-.32*t+Math.sin(t*Math.PI)*.18;pts.push(p);
+  }
+  const curve=new THREE.CatmullRomCurve3(pts);paths[from]=curve;
+  const SEG=90,RAD=10,geo=new THREE.TubeGeometry(curve,SEG,.17,RAD,false);
+  const pos=geo.attributes.position;
+  for(let s=0;s<=SEG;s++){
+    const c=curve.getPointAt(s/SEG),k=1-.8*Math.pow(s/SEG,1.6);
+    for(let j=0;j<=RAD;j++){
+      const n=s*(RAD+1)+j,p=V(pos.getX(n),pos.getY(n),pos.getZ(n)).sub(c).multiplyScalar(k).add(c);
+      pos.setXYZ(n,p.x,p.y,p.z);
+    }
+  }
+  geo.computeVertexNormals();
+  const [base,band]=SKINS[i%4],map=skin(base,band);map.repeat.set(len*.5,1);
+  mesh(geo,new THREE.MeshStandardMaterial({map,roughness:.45}));
+  const head=new THREE.Group();head.position.copy(a);scene.add(head);
+  const dir=a.clone().sub(curve.getPoint(.04)).setY(0).normalize();
+  head.rotation.y=Math.atan2(dir.x,dir.z);
+  const hood=mesh(new THREE.SphereGeometry(.3,18,12),mat(base,.45),0,.02,-.1,head);hood.scale.set(1.15,.45,.9);
+  mesh(new THREE.SphereGeometry(.22,18,12),mat(base,.45),0,.08,.1,head).scale.set(1,.75,1.25);
+  for(const sx of [-.11,.11]){
+    mesh(new THREE.SphereGeometry(.07,10,8),mat('#fff8c4',.2),sx,.2,.22,head);
+    mesh(new THREE.SphereGeometry(.035,8,6),mat('#000',.2),sx,.22,.28,head);
+  }
+  const tg=new THREE.Group();tg.position.set(0,.05,.34);head.add(tg);
+  mesh(new THREE.BoxGeometry(.04,.015,.24),mat('#e53935'),0,0,.1,tg);
+  for(const sx of [-1,1])mesh(new THREE.BoxGeometry(.025,.015,.12),mat('#e53935'),sx*.035,0,.26,tg).rotation.y=sx*.6;
+  tongues.push(tg);
+});
+
+/* dice */
+function dieFace(n){
+  const cv=document.createElement('canvas');cv.width=cv.height=128;
+  const g=cv.getContext('2d');g.fillStyle='#fffaf0';g.fillRect(0,0,128,128);
+  g.strokeStyle='#d8c9a8';g.lineWidth=8;g.strokeRect(0,0,128,128);
+  g.fillStyle=n===1?'#d32f2f':'#222';
+  const dots={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n];
+  for(const d of dots){g.beginPath();g.arc(32+(d%3)*32,32+Math.floor(d/3)*32,13,0,7);g.fill();}
+  return new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv),roughness:.4});
+}
+const die=mesh(new THREE.BoxGeometry(.85,.85,.85),[3,4,1,6,2,5].map(dieFace),6.1,0,3);
+const H=Math.PI/2,UP={1:[0,0,0],2:[-H,0,0],3:[0,0,H],4:[0,0,-H],5:[H,0,0],6:[Math.PI,0,0]};
+function dieHome(){
+  const p=innerWidth<innerHeight;
+  die.position.set(p?3:-6.4,-.2,p?6.3:3);
+}
+
+/* tokens */
+function makeToken(color){
+  const g=new THREE.Group(),m=mat(color,.25);
+  mesh(new THREE.CylinderGeometry(.2,.24,.1,20),m,0,.05,0,g);
+  mesh(new THREE.ConeGeometry(.17,.46,20),m,0,.33,0,g);
+  mesh(new THREE.SphereGeometry(.14,18,14),m,0,.6,0,g);
+  scene.add(g);return g;
+}
+const ring=mesh(new THREE.TorusGeometry(.34,.04,8,32),new THREE.MeshBasicMaterial({color:'#fff'}),0,.05,0,scene,false);
+ring.rotation.x=H;ring.visible=false;
+
+/* ---------- camera ---------- */
+let yaw=0,pitch=.92,zoom=1,view=0;
+const pointers=new Map();let pinch=0;
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,[e.clientX,e.clientY]);el.setPointerCapture(e.pointerId);pinch=0;});
+el.addEventListener('pointermove',e=>{
+  const o=pointers.get(e.pointerId);if(!o)return;
+  const n=[e.clientX,e.clientY];pointers.set(e.pointerId,n);
+  if(pointers.size===1){yaw-=(n[0]-o[0])*.007;pitch=Math.min(1.5,Math.max(.35,pitch+(n[1]-o[1])*.005));}
+  else{const [a,b]=[...pointers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.min(1.5,Math.max(.55,zoom*pinch/d));pinch=d;}
+});
+for(const ev of ['pointerup','pointercancel'])el.addEventListener(ev,e=>{pointers.delete(e.pointerId);pinch=0;});
+el.addEventListener('wheel',e=>{zoom=Math.min(1.5,Math.max(.55,zoom*(1+e.deltaY*.001)));},{passive:true});
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();dieHome();
+}
+addEventListener('resize',resize);resize();
+
+/* ---------- sound ---------- */
+let ac=null,muted=false;
+function beep(f,d=.1,type='sine',to=f,vol=.12){
+  if(muted)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);
+  }catch(e){}
+}
+
+/* ---------- animation ---------- */
+const tweens=new Set();
+let epoch=0;
+function tween(ms,fn){return new Promise(res=>tweens.add({t0:performance.now(),ms,fn,res,epoch}));}
+const wait=ms=>tween(ms,()=>{});
+function loop(now){
+  requestAnimationFrame(loop);
+  for(const t of [...tweens]){
+    if(t.epoch!==epoch){tweens.delete(t);continue;}
+    const k=Math.min(1,Math.max(0,(now-t.t0)/t.ms));t.fn(k);
+    if(k===1){tweens.delete(t);t.res();}
+  }
+  const aspect=camera.aspect,fit=aspect<1?Math.max(19,13.5/aspect):19;
+  const d=fit*zoom,p=view===1?1.53:pitch,y=view===1?0:yaw;
+  camera.position.set(Math.sin(y)*Math.cos(p)*d,Math.sin(p)*d,Math.cos(y)*Math.cos(p)*d);
+  camera.lookAt(0,0,aspect<1?.3:.4);
+  tongues.forEach((t,i)=>t.scale.z=Math.max(.05,Math.sin(now*.006+i*1.7)));
+  if(G&&!G.over){const tk=G.players[G.turn].token;ring.visible=true;ring.position.set(tk.position.x,Math.max(.05,tk.position.y+.03),tk.position.z);ring.scale.setScalar(1+Math.sin(now*.008)*.12);}
+  else ring.visible=false;
+  renderer.render(scene,camera);
+}
+
+/* ---------- game ---------- */
+let G=null;           // {mode,players,turn,over,busy}
+let me=0;             // my seat in an online game
+let queue=Promise.resolve();
+const online=()=>G&&G.mode==='online';
+
+function spot(i,n){
+  const off=[[-.22,-.18],[.22,-.18],[-.22,.22],[.22,.22]][i];
+  const p=squarePos(n);
+  if(n<1)return p.add(V(0,0,-i*.65));
+  return p.add(V(off[0],0,off[1]));
+}
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(e.h);e.h=setTimeout(()=>e.style.opacity=0,1300);}
+function show(id){for(const s of ['menu','lobby','over'])$(s).classList.toggle('hide',s!==id);}
+
+function clearGame(){
+  epoch++;queue=Promise.resolve();
+  if(G)G.players.forEach(p=>scene.remove(p.token));
+  G=null;$('hud').classList.add('hide');
+}
+function newGame(mode,list){
+  clearGame();
+  G={mode,turn:0,over:false,busy:false,players:list.map((p,i)=>({name:p.name,cpu:!!p.cpu,at:0,token:makeToken(COLORS[i])}))};
+  G.players.forEach((p,i)=>p.token.position.copy(spot(i,0)));
+  show(null);$('hud').classList.remove('hide');
+  $('emotes').classList.toggle('hide',mode!=='online');
+  refresh();maybeCpu();
+}
+function myTurn(){
+  if(!G||G.over||G.busy)return false;
+  if(online())return G.turn===me;
+  return !G.players[G.turn].cpu;
+}
+function refresh(){
+  const box=$('players');box.textContent='';
+  G.players.forEach((p,i)=>{
+    const c=document.createElement('div');c.className='chip'+(i===G.turn?' on':'');
+    const d=document.createElement('span');d.className='dot';d.style.background=COLORS[i];
+    const s=document.createElement('span');s.textContent=p.name+(online()&&i===me?' (you)':'')+' · '+(p.at||'start');
+    c.append(d,s);box.append(c);
+  });
+  $('roll').disabled=!myTurn();
+  const p=G.players[G.turn];
+  $('status').textContent=G.over?'Game over':(online()&&G.turn===me)?'Your turn! ඔබේ වාරය':p.name+"'s turn";
+}
+
+async function hop(token,to,ms=220,h=.55){
+  const from=token.position.clone();
+  await tween(ms,k=>{token.position.lerpVectors(from,to,k);token.position.y+=Math.sin(k*Math.PI)*h;});
+}
+async function rollDie(value){
+  const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...UP[value]));
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),Math.random()*.8-.4));
+  const home=die.position.clone(),spin=new THREE.Quaternion(),axis=V(1,.6,.8).normalize();
+  for(let i=0;i<6;i++)setTimeout(()=>beep(220+Math.random()*200,.04,'square',120,.05),i*100);
+  await tween(750,k=>{
+    spin.setFromAxisAngle(axis,(1-k)*(1-k)*18);
+    die.quaternion.copy(spin).multiply(q);
+    die.position.y=home.y+Math.abs(Math.sin(k*Math.PI*2.5))*(1-k)*2;
+  });
+  die.position.y=home.y;
+}
+
+async function playTurn(value){
+  const g=G;if(!g||g.over)return;
+  const my=epoch,i=g.turn,p=g.players[i];
+  const alive=()=>my===epoch;
+  g.busy=true;refresh();
+  await rollDie(value);if(!alive())return;
+  toast(p.name+' rolled '+value);
+  if(p.at+value>100){await wait(700);toast('Need exactly '+(100-p.at));await wait(600);}
+  else{
+    for(let s=0;s<value;s++){
+      p.at++;beep(500+s*60,.08);
+      await hop(p.token,spot(i,p.at));if(!alive())return;
+    }
+    const start=p.at,end=LADDERS[start]||SNAKES[start];
+    if(end){
+      const up=end>start;
+      toast(up?'🪜 ඉනිමග! Ladder!':'🐍 නයා! Snake!');
+      if(up)beep(300,.9,'triangle',1200,.2);else beep(700,.9,'sawtooth',90,.15);
+      await wait(350);
+      const curve=paths[start];
+      await tween(1100,k=>p.token.position.copy(curve.getPoint(k)));if(!alive())return;
+      p.at=end;await hop(p.token,spot(i,end),200,.2);
+    }
+  }
+  if(!alive())return;
+  if(p.at===100){
+    g.over=true;refresh();
+    [523,659,784,1047].forEach((f,n)=>setTimeout(()=>beep(f,.3,'triangle',f,.2),n*160));
+    for(let n=0;n<3;n++)await hop(p.token,p.token.position.clone(),350,1.2);
+    if(!alive())return;
+    $('winner').textContent=p.name+' wins!';
+    $('again').classList.toggle('hide',g.mode==='online'&&!isHost);
+    show('over');return;
+  }
+  if(value===6)toast('6! Roll again 🎉');
+  else g.turn=(g.turn+1)%g.players.length;
+  g.busy=false;refresh();maybeCpu();
+}
+const d6=()=>1+Math.floor(Math.random()*6);
+const enqueue=fn=>{const my=epoch;queue=queue.then(()=>my===epoch?fn():0).catch(e=>console.error(e));};
+
+function maybeCpu(){
+  if(!G||G.over||!G.players[G.turn].cpu)return;
+  if(online()&&!isHost)return;
+  const my=epoch;
+  setTimeout(()=>{if(my===epoch&&!G.busy&&G.players[G.turn].cpu)doRoll();},900);
+}
+/* host (or offline) picks the number; guests only ask */
+function doRoll(){
+  if(!G||G.over||G.busy)return;
+  const value=d6();
+  if(online()){turnNo++;broadcast({t:'roll',value,n:turnNo});}
+  G.busy=true;$('roll').disabled=true;
+  enqueue(()=>playTurn(value));
+}
+
+/* ---------- online (host is the referee) ---------- */
+let peer=null,isHost=false,hostConn=null,seats=[],roomCode='',turnNo=0;
+const myName=()=>$('name').value.trim().slice(0,14)||'Player';
+function netClose(){
+  const p=peer;peer=null;hostConn=null;isHost=false;seats=[];
+  if(p)p.destroy();
+}
+function toMenu(msg=''){netClose();clearGame();show('menu');$('menuMsg').textContent=msg;$('create').disabled=$('join').disabled=false;}
+function broadcast(m){seats.forEach(s=>{if(s.conn&&s.conn.open)s.conn.send(m);});}
+const roster=()=>seats.map(s=>({name:s.name,cpu:s.cpu}));
+
+function renderLobby(list){
+  const box=$('plist');box.textContent='';
+  list.forEach((p,i)=>{
+    const r=document.createElement('div'),d=document.createElement('span'),s=document.createElement('span');
+    d.className='dot';d.style.background=COLORS[i];s.textContent=p.name+(i===me?' (you)':'')+(i===0?' · host':'');
+    r.append(d,s);box.append(r);
+  });
+  $('start').classList.toggle('hide',!isHost);
+  $('start').disabled=list.length<2;
+  $('lobbyMsg').textContent=isHost?(list.length<2?'Send the link to a friend and wait…':''):'Waiting for the host to start…';
+}
+function openLobby(){$('code').textContent=roomCode;show('lobby');}
+function ready(){
+  if(typeof Peer==='undefined'){$('menuMsg').textContent='Online library did not load. Check your internet and refresh.';return false;}
+  $('create').disabled=$('join').disabled=true;$('menuMsg').textContent='Connecting…';return true;
+}
+
+function createRoom(){
+  if(!ready())return;
+  const abc='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  roomCode=Array.from({length:5},()=>abc[Math.floor(Math.random()*abc.length)]).join('');
+  const p=peer=new Peer(PREFIX+roomCode);
+  p.on('open',()=>{
+    if(p!==peer)return;
+    isHost=true;me=0;seats=[{name:myName(),cpu:false,conn:null}];
+    $('menuMsg').textContent='';openLobby();renderLobby(roster());
+  });
+  p.on('connection',conn=>{
+    conn.on('data',m=>onGuest(conn,m));
+    conn.on('close',()=>guestLeft(conn));
+  });
+  p.on('error',e=>{if(p===peer&&!isHost)toMenu('Could not create room ('+e.type+'). Try again.');});
+  p.on('disconnected',()=>{if(p===peer&&!p.destroyed)p.reconnect();});
+}
+function onGuest(conn,m){
+  if(!m||typeof m!=='object')return;
+  const i=seats.findIndex(s=>s.conn===conn);
+  if(m.t==='hello'&&i<0){
+    if(G||seats.length>=4){conn.send({t:'full'});return;}
+    seats.push({name:String(m.name||'Player').slice(0,14),cpu:false,conn});
+    sendLobby();
+  }else if(i<0)return;
+  else if(m.t==='ask'){if(G&&G.turn===i&&!G.busy)doRoll();}
+  else if(m.t==='emote'){const e=String(m.e).slice(0,4);toast(seats[i].name+' '+e);broadcast({t:'emote',e,from:seats[i].name});}
+}
+function sendLobby(){
+  renderLobby(roster());
+  seats.forEach((s,i)=>{if(s.conn&&s.conn.open)s.conn.send({t:'lobby',list:roster(),you:i});});
+}
+function guestLeft(conn){
+  const i=seats.findIndex(s=>s.conn===conn);if(i<0)return;
+  if(!G){seats.splice(i,1);sendLobby();return;}
+  const s=seats[i];s.conn=null;s.cpu=true;s.name=(s.name+' 🤖').slice(0,17);
+  if(G.players[i]){G.players[i].cpu=true;G.players[i].name=s.name;}
+  toast('A player left. Computer takes over.');
+  broadcast({t:'bot',i,name:s.name});
+  enqueue(()=>{refresh();maybeCpu();});
+}
+function startOnline(){
+  if(!isHost||seats.length<2)return;
+  turnNo=0;const list=roster();
+  broadcast({t:'start',list});
+  newGame('online',list);
+}
+
+function joinRoom(code){
+  code=code.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==5){$('menuMsg').textContent='Enter the 5-letter room code.';return;}
+  if(!ready())return;
+  roomCode=code;
+  const p=peer=new Peer();
+  const timer=setTimeout(()=>{if(p===peer&&!(hostConn&&hostConn.open))toMenu('Could not connect. Check the code, or try another network.');},15000);
+  p.on('open',()=>{
+    if(p!==peer)return;
+    const conn=hostConn=p.connect(PREFIX+code,{reliable:true});
+    conn.on('open',()=>{clearTimeout(timer);conn.send({t:'hello',name:myName()});});
+    conn.on('data',m=>{if(p===peer)onHost(m);});
+    conn.on('close',()=>{if(p===peer)toMenu('The host left the game.');});
+  });
+  p.on('error',e=>{if(p===peer)toMenu(e.type==='peer-unavailable'?'No room with that code.':'Connection error ('+e.type+').');});
+}
+function onHost(m){
+  if(m.t==='lobby'){me=m.you;$('menuMsg').textContent='';openLobby();renderLobby(m.list);}
+  else if(m.t==='full')toMenu('That room is full or already playing.');
+  else if(m.t==='start')newGame('online',m.list);
+  else if(m.t==='roll')enqueue(()=>playTurn(m.value));
+  else if(m.t==='bot')enqueue(()=>{if(G&&G.players[m.i]){G.players[m.i].name=m.name;G.players[m.i].cpu=true;refresh();}});
+  else if(m.t==='emote')toast(m.from+' '+m.e);
+}
+
+/* ---------- buttons ---------- */
+$('create').onclick=createRoom;
+$('join').onclick=()=>joinRoom($('joinCode').value);
+$('start').onclick=startOnline;
+$('leave').onclick=()=>toMenu();
+$('home').onclick=()=>toMenu();
+$('quit').onclick=()=>toMenu();
+$('cpu').onclick=()=>{netClose();newGame('cpu',[{name:myName()},{name:'Computer',cpu:true}]);};
+$('local').onclick=()=>{netClose();newGame('local',[{name:myName()},{name:'Player 2'}]);};
+$('again').onclick=()=>{
+  if(G.mode!=='online'){newGame(G.mode,G.players);return;}
+  seats=seats.filter(s=>s.conn||!s.cpu);
+  if(seats.length>1)startOnline();
+  else toMenu('The other players left.');
+};
+$('roll').onclick=()=>{
+  if(!myTurn())return;
+  $('roll').disabled=true;
+  if(online()&&!isHost)hostConn.send({t:'ask'});else doRoll();
+};
+$('view').onclick=()=>{view=1-view;yaw=0;pitch=.92;zoom=1;};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊';};
+let lastEmote=0;
+$('emotes').onclick=e=>{
+  if(e.target.tagName!=='BUTTON'||Date.now()-lastEmote<1500)return;
+  lastEmote=Date.now();const x=e.target.textContent;toast(myName()+' '+x);
+  if(isHost)broadcast({t:'emote',e:x,from:myName()});else if(hostConn)hostConn.send({t:'emote',e:x});
+};
+$('share').onclick=async()=>{
+  const link=location.href.split(/[?#]/)[0]+'?room='+roomCode;
+  try{await navigator.clipboard.writeText(link);$('lobbyMsg').textContent='Link copied. Send it on WhatsApp!';}
+  catch(e){$('lobbyMsg').textContent=link;}
+};
+const invite=new URLSearchParams(location.search).get('room');
+if(invite){$('joinCode').value=invite.slice(0,5);$('menuMsg').textContent='Type your name, then press Join.';}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
